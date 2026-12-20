@@ -3,7 +3,7 @@
 // GA4 + Google Ads + Meta Pixel, all env-gated: when the corresponding
 // NEXT_PUBLIC_ id is absent the helpers are pure no-ops, so the current
 // deployment is byte-for-byte unchanged and each channel "lights up" the moment
-// its id is set in Vercel (same pattern as NEXT_PUBLIC_MIA_GLB_URL). Nothing here
+// its id is set in Netlify (same pattern as NEXT_PUBLIC_MIA_GLB_URL). Nothing here
 // ever throws — marketing must never block or break the experience.
 
 import { getUtm } from "./utm";
@@ -28,35 +28,6 @@ export const hasTikTokPixel = Boolean(TIKTOK_PIXEL_ID);
 /** Any pixel configured → we should render the consent banner + tag scripts. */
 export const marketingEnabled = hasGa4 || hasGoogleAds || hasMetaPixel || hasTikTokPixel;
 
-/**
- * Vercel Web Analytics — the ONE measurement that is not in `marketingEnabled`,
- * because it is not marketing and it is not consent-gated. See
- * components/VercelAnalytics.tsx for why that is defensible and where it is
- * disclosed.
- *
- * The env read lives HERE and not in the component because .eslintrc.json bans
- * `process.env` under components/** and app/** outright — secrets stay server-
- * side, and the rule does not try to guess which reads are safe. Every other
- * measurement flag in this file is derived the same way, so the component gets a
- * boolean and never sees an environment.
- *
- * NEXT_PUBLIC_VERCEL_ENV is set automatically on every Vercel deployment and is
- * not a secret — it is literally "production" | "preview" | "development". The
- * gate exists because /_vercel/insights/script.js is served by the PLATFORM:
- * anywhere else it is a guaranteed 404 in the visitor's console.
- *
- * ⚠ ANY Vercel environment, not just production — and the first draft got this
- * wrong. It read `=== "production"`, which is a stricter test than the reason for
- * the gate supports: the endpoint exists on PREVIEW deployments too. The practical
- * cost was the part that mattered: with Web Analytics freshly enabled, the owner
- * opens the dashboard on "All environments" to check that it works, and the
- * preview build — the only one carrying this code until the PR merges — reports
- * nothing. The dashboard would have read 0 and looked broken, for as long as it
- * took to notice why. Vercel already separates environments in its own filters, so
- * reporting from preview costs nothing and makes the change verifiable before it
- * ships. A local `npm run dev` still sends nothing: the variable is unset there.
- */
-export const vercelAnalyticsEnabled = Boolean(process.env.NEXT_PUBLIC_VERCEL_ENV);
 
 type Params = Record<string, unknown>;
 

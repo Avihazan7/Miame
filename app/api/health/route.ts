@@ -15,15 +15,9 @@ export function GET() {
       service: "miame",
       parent: "ulease-leasing-co-il",
       timestamp: new Date().toISOString(),
-      environment:
-        process.env.VERCEL_ENV ??
-        process.env.NEXT_PUBLIC_VERCEL_ENV ??
-        process.env.NODE_ENV ??
-        "unknown",
-      commit:
-        process.env.VERCEL_GIT_COMMIT_SHA ??
-        process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA ??
-        null,
+      // Inlined at build time by next.config.js (Netlify COMMIT_REF / CONTEXT).
+      environment: process.env.BUILD_CONTEXT || process.env.NODE_ENV || "unknown",
+      commit: process.env.BUILD_COMMIT_REF || null,
     },
     { status: 200, headers: { "Cache-Control": "no-store" } }
   );

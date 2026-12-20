@@ -5,7 +5,7 @@
 
 ## Stack
 
-Next.js 14 (App Router) · TypeScript · Tailwind · Supabase · Vercel.
+Next.js 15 (App Router) · TypeScript · Tailwind · Supabase · Netlify (נבנה אוטומטית מ-`main`).
 
 ## Quick start
 

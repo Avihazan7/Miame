@@ -11,7 +11,7 @@ import { NextResponse } from "next/server";
 const buckets = new Map<string, { count: number; resetAt: number }>();
 
 /**
- * The visitor's IP, from the ONE header the platform sets and a client cannot.
+ * The visitor's IP, from a header the platform sets and a client cannot.
  *
  * THE FALLBACK CHAIN WAS THE BUG. This used to read x-vercel-forwarded-for, then
  * x-real-ip, then x-forwarded-for. The last two are ordinary request headers: anyone
@@ -36,8 +36,24 @@ const buckets = new Map<string, { count: number; resetAt: number }>();
  * every bucket already has an env kill-switch (`maxEnv`, and `max <= 0` disables it).
  */
 export function clientIp(req: Request): string {
-  return req.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() || UNIDENTIFIED_CLIENT;
+  for (const header of PLATFORM_IP_HEADERS) {
+    const ip = req.headers.get(header)?.split(",")[0]?.trim();
+    if (ip) return ip;
+  }
+  return UNIDENTIFIED_CLIENT;
 }
+
+/**
+ * Headers the HOSTING PLATFORM sets on the way in and a client cannot forge.
+ *
+ * NETLIFY (production since 2026-12): `x-nf-client-connection-ip` is written by
+ * Netlify's edge from the TCP connection. Before it was listed here, every visitor
+ * on Netlify arrived without x-vercel-forwarded-for and fell into ONE shared bucket,
+ * so the whole site shared /api/lead's 5-per-minute budget (audit 2026-12-20).
+ * `x-vercel-forwarded-for` stays for previews or a return to Vercel. The ordinary
+ * x-forwarded-for / x-real-ip are still NOT trusted, for the reason above.
+ */
+export const PLATFORM_IP_HEADERS = ["x-nf-client-connection-ip", "x-vercel-forwarded-for"] as const;
 
 /** The shared bucket key for requests that arrive without the platform header.
  *  Exported so the test can assert the aggregate behaviour by name rather than by

@@ -36,6 +36,14 @@ describe("clientIp", () => {
     }
   });
 
+  it("reads Netlify's connection IP header (production host)", () => {
+    // Without this every Netlify visitor shared ONE bucket (audit 2026-12-20).
+    expect(clientIp(req({ "x-nf-client-connection-ip": "4.4.4.4" }))).toBe("4.4.4.4");
+    expect(
+      clientIp(req({ "x-nf-client-connection-ip": "4.4.4.4", "x-forwarded-for": "9.9.9.9" })),
+    ).toBe("4.4.4.4");
+  });
+
   it("a forged header cannot override the platform's", () => {
     expect(
       clientIp(req({ "x-vercel-forwarded-for": "1.1.1.1", "x-forwarded-for": "9.9.9.9" })),
