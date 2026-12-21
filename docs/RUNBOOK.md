@@ -74,22 +74,24 @@ NEXT_PUBLIC_WHATSAPP_NUMBER=972501234567
 
 ---
 
-## 5. פריסה ל-Vercel
+## 5. פריסה ל-Netlify (האירוח הרשמי מ-12/2026)
 
-1. דחפו את הקוד ל-GitHub (ראו סעיף 8).
-2. ב-vercel.com: Add New > Project > בחרו את ה-repo.
-3. Framework מזוהה אוטומטית כ-Next.js. אין צורך לשנות Build Command.
-4. Environment Variables: הוסיפו את שלושת המשתנים מסעיף 3 (זהה ל-.env.local).
-5. Deploy.
+האתר רץ על Netlify, אתר `miame-il`. הייצור נבנה **רק** מענף `main` ב-GitHub, וכל PR מקבל Deploy Preview.
+אין להעלות בנייה ידנית לייצור: בנייה כזו לא קשורה לקומיט ולא עוברת CI.
+
+1. Netlify → Project `miame-il` → Project configuration → Build & deploy → Continuous deployment → Link repository → GitHub → `Avihazan7/Miame`, Branch: `main`.
+2. הגדרות הבנייה נקראות מ-`netlify.toml` (Build: `npm run build`, Publish: `.next`, Node 22). את `@netlify/plugin-nextjs` Netlify מתקין ומעדכן לבד.
+3. Environment variables (Project configuration → Environment variables): כל משתני `.env.example` שבשימוש, עם scope של **Builds + Functions**. שינוי משתנה דורש בנייה מחדש.
+4. אימות אחרי כל פריסה: `https://www.miame.co.il/api/health` מחזיר `commit` זהה ל-SHA ב-GitHub.
 
 ---
 
 ## 6. חיבור הדומיין MiaMe.co.il
 
-1. ב-Vercel: Project > Settings > Domains > Add > הקלידו miame.co.il (וגם www.miame.co.il).
-2. Vercel ייתן רשומות DNS (A / CNAME).
-3. אצל רשם הדומיין: הצביעו את הרשומות לפי ההנחיה של Vercel.
-4. המתינו להפצת DNS (לרוב דקות עד שעות). ה-SSL מונפק אוטומטית.
+1. ב-Netlify: Project `miame-il` → Domain management → Production domains: `www.miame.co.il` ראשי, `miame.co.il` כ-alias.
+2. אצל רשם הדומיין: הצביעו לפי ההנחיה של Netlify (CNAME ל-`miame-il.netlify.app` עבור www, ורשומת apex לפי Netlify).
+3. HTTPS: Domain management → HTTPS → לוודא שהתעודה פעילה ומכסה את שני השמות.
+4. apex → www מעוגן גם ב-`next.config.js`.
 
 ---
 
@@ -131,7 +133,7 @@ git push -u origin main
 
 ## 10. צ׳ק-ליסט יום ההשקה
 
-- [ ] .env.local וגם משתני Vercel מלאים (Supabase + וואטסאפ).
+- [ ] .env.local וגם משתני Netlify מלאים (Supabase + וואטסאפ).
 - [ ] schema.sql רץ ב-Supabase, שלוש הטבלאות קיימות.
 - [ ] הדומיין miame.co.il מחובר ומגיב ב-HTTPS.
 - [ ] לחיצה על "שלחו לי הצעה בוואטסאפ" פותחת שיחה עם הפרטים הנכונים.
@@ -152,7 +154,7 @@ MiaMe מחוברת כעת כ-**tenant** (`miame`) של המוח המרכזי, ב
 - `app/api/deal` → `/v1/public/lead` — עסקה שנבנתה בסימולטור נשמרת כישות `lead` tenant-scoped + outbox, ומוחזר **Deal Score אטום** (ציון+דרגה+נימוקים בלבד; המשקלים נשארים בשרת). הציון מוצג כ-badge בסימולטור.
 - `app/api/catalog` → `/v1/public/catalog` — קריאה של קטלוג MiaMe מ-`vehicle_read_model` (tenant-scoped).
 
-### משתני סביבה (Vercel · Production + Preview)
+### משתני סביבה (Netlify · Production + Deploy Previews)
 
 ```
 LEASING_API_URL=https://<leasing-api-origin>     # ריק = ריצה עצמאית (וואטסאפ+Supabase בלבד)
@@ -176,7 +178,7 @@ DATABASE_URL=... RLS_ENABLED=true npm run seed:miame
 
 לפני פתיחת הקמפיין, ודאו ששני המקורות **נקיים**:
 
-- [ ] **Vercel runtime errors** נקי — ללא חריגות ב-`/api/deal`, `/api/signal`, `/api/catalog` (Vercel → Project → Logs / Observability).
+- [ ] **Netlify function logs** נקיים — ללא חריגות ב-`/api/deal`, `/api/signal`, `/api/catalog` (Netlify → Logs & metrics → Functions / Observability).
 - [ ] **Supabase advisors** נקי — אין אזהרות security/performance במוח (`leasing-co-il-prod`).
 - [ ] ליד בדיקה דרך הסימולטור יצר ישות `lead` עם `tenant_id='miame'` ואירוע `lead.captured` ב-outbox.
 - [ ] ה-Deal Score badge מוצג לאחר שליחת ליד.
@@ -208,9 +210,9 @@ DATABASE_URL=... RLS_ENABLED=true npm run seed:miame
 npm run health:domains   # בודק 6 דומיינים (miame/leasing/ulease · apex+www), יוצא עם שגיאה אם משהו נפל
 ```
 
-### נותר ידני בדשבורד Vercel (לא ניתן דרך MCP)
+### נותר ידני בדשבורד Netlify (לא ניתן דרך MCP)
 
-- [ ] לוודא ש-Production Branch = `main` (Project → Settings → Git).
+- [ ] לוודא ש-Production branch = `main` (Build & deploy → Continuous deployment).
 - [ ] לוודא ש-`miame.co.il` + `www.miame.co.il` מחוברים, קנוניקל = www, apex→www.
-- [ ] **Preview Deployment Protection** מופעל (Project → Settings → Deployment Protection).
+- [ ] **Visitor access** ל-Deploy Previews מוגבל (Project configuration → Access & security).
 - [ ] לאחר העלאה: להריץ advisors ב-Supabase ולוודא שאזהרת `auth_rls_initplan` נעלמה (אחרי merge של leasing-api#155 + boot עם `RLS_ENABLED=true`).

@@ -1,0 +1,13 @@
+# MiaMe.co.il · Netlify is the official host (since 2026-12).
+# Production builds from GitHub `main`; every PR gets a Deploy Preview.
+# Next.js runs on Netlify's OpenNext adapter (@netlify/plugin-nextjs), which
+# Netlify installs and updates automatically: do not pin it here.
+# Security headers live in next.config.js (one source of truth for every host).
+
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "22"
+  NEXT_TELEMETRY_DISABLED = "1"

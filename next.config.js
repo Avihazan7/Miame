@@ -1,7 +1,7 @@
 /** @type {import('next').NextConfig} */
 
 // The ONLY approved remote image host: MiaMe's governed Supabase storage.
- // URL + key are treated as one pair. A partial Vercel override, or a complete
+ // URL + key are treated as one pair. A partial env override, or a complete
  // override aimed at the central U.Lease project, falls back to MiaMe atomically.
 const MIAME_SUPABASE_PROJECT_REF = "thhyfwoeybkptxvbpcmg";
 const MIAME_SUPABASE_HOST = `${MIAME_SUPABASE_PROJECT_REF}.supabase.co`;
@@ -20,17 +20,16 @@ const supabaseHost = (() => {
 
 // M3 security headers. CSP notes:
 // - script-src needs 'unsafe-inline' (Next inline bootstrap + the intro gate; no
-//   nonce infra yet) + the two marketing-pixel loaders + vercel.live (staff
-//   toolbar / preview feedback).
+//   nonce infra yet) + the marketing-pixel loaders. Hosting is Netlify: the
+//   Vercel staff toolbar and its hosts were removed with the move.
 // - connect-src covers Supabase (REST + storage + realtime), GA4 regional
-//   collectors, Meta, and vercel.live's websocket.
+//   collectors, Meta and TikTok.
 // - frame-src covers ONLY the two privacy-mode YouTube players
-//   (components/CinematicVideo.tsx, components/HowToVideo.tsx) and vercel.live.
+//   (components/CinematicVideo.tsx, components/HowToVideo.tsx).
 //   The Google-Maps hosts were dropped when the sales campaign replaced the
 //   flagship map embed with an inline SVG coverage illustration — no third-party
 //   frame, no address leak. Do not re-add a map host without a live consumer.
-//   frame-ancestors allows vercel.live so preview commenting keeps working while
-//   everyone else is denied.
+//   frame-ancestors is 'self' only: no third party may frame the site.
 // - img-src stays https:-broad on purpose: tracking pixels and the image
 //   optimizer's remote fetches render from third-party hosts; the write-side
 //   optimizer abuse is closed by the remotePatterns allowlist above.
@@ -49,18 +48,18 @@ const SECURITY_HEADERS = [
       // not in the Guardian, not in CI. That is exactly the gap the pixel was added to
       // close ("TikTok was the one paid channel with a live profile and no way to
       // measure it", lib/marketing.ts:14-16).
-      "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://www.googletagmanager.com https://connect.facebook.net https://analytics.tiktok.com https://vercel.live",
+      "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://www.googletagmanager.com https://connect.facebook.net https://analytics.tiktok.com",
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: blob: https:",
       "font-src 'self' data:",
-      "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://www.facebook.com https://connect.facebook.net https://analytics.tiktok.com https://vercel.live wss://*.pusher.com",
-      "frame-src https://www.youtube-nocookie.com https://vercel.live",
+      "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://www.facebook.com https://connect.facebook.net https://analytics.tiktok.com",
+      "frame-src https://www.youtube-nocookie.com",
       "media-src 'self' blob: https://*.supabase.co",
       "worker-src 'self' blob:",
       "object-src 'none'",
       "base-uri 'self'",
       "form-action 'self'",
-      "frame-ancestors 'self' https://vercel.live",
+      "frame-ancestors 'self'",
     ].join("; "),
   },
   { key: "X-Frame-Options", value: "SAMEORIGIN" },
@@ -70,8 +69,15 @@ const SECURITY_HEADERS = [
   { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
 ];
 
+// Build provenance. Netlify exposes COMMIT_REF / CONTEXT to the BUILD only, not to
+// functions at runtime, so they are inlined here and read by /api/health. Without
+// this the live site cannot say which commit it is running (audit 2026-12-20, P0-2).
+const BUILD_COMMIT_REF = process.env.COMMIT_REF || process.env.VERCEL_GIT_COMMIT_SHA || "";
+const BUILD_CONTEXT = process.env.CONTEXT || process.env.VERCEL_ENV || "";
+
 const nextConfig = {
   reactStrictMode: true,
+  env: { BUILD_COMMIT_REF, BUILD_CONTEXT },
   images: {
     formats: ['image/avif', 'image/webp'],
     // 1800 is the width of the hero turntable frames, and it is NOT on Next's

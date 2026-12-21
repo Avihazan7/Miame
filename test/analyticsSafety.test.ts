@@ -121,9 +121,6 @@ describe("no third-party data recipient is undisclosed", () => {
     { host: "analytics.tiktok.com", mustAppear: ["TikTok"] },
   ];
 
-  // vercel.live is NOT here on purpose: it is the staff preview toolbar
-  // (components/StaffToolbar.tsx), it never loads for a public visitor, and
-  // listing it would tell buyers their data goes somewhere it does not.
   it("the CSP scan is alive", () => {
     expect(csp).toContain("Content-Security-Policy");
     for (const v of VENDORS) {
@@ -145,34 +142,13 @@ describe("no third-party data recipient is undisclosed", () => {
     });
   }
 
-  it("Vercel Web Analytics runs without consent, and says so", () => {
-    // The one measurement outside the banner. That is defensible — it stores and
-    // reads nothing on the device — but only while the policy states it plainly.
-    // If the disclosure is ever deleted, the un-gated script must go with it.
-    const layout = readFileSync("app/layout.tsx", "utf8");
-    expect(layout, "VercelAnalytics is not mounted").toContain("<VercelAnalytics />");
-    expect(
-      privacy,
-      "app/layout.tsx mounts Vercel Web Analytics OUTSIDE the consent gate, and the " +
-        "privacy policy does not name it. Un-gated measurement is only defensible " +
-        "while it is disclosed — say so in §5, or move the script behind the banner.",
-    ).toContain("Vercel Web Analytics");
-    expect(privacy, "the policy must state that it runs without consent").toMatch(/גם ללא הסכמה/);
-  });
-
-  it("Vercel Web Analytics needs no third-party host — and must not add one", () => {
-    // Both endpoints are same-origin (Vercel proxies them at the edge), so
-    // `'self'` already covers them. Asserted so that a future "let's just add the
-    // host to be safe" is a conscious change: every extra host in script-src is a
-    // permanent widening of the policy, and this one buys nothing.
-    const component = readFileSync("components/VercelAnalytics.tsx", "utf8");
-    expect(component).toContain("/_vercel/insights/script.js");
-    expect(component, "the analytics script must stay same-origin").not.toMatch(
-      /src=\{?["'`]https?:\/\//,
-    );
-    expect(csp, "a Vercel analytics host was added to the CSP but is not needed").not.toContain(
-      "vercel-insights.com",
-    );
-    expect(csp).not.toContain("va.vercel-scripts.com");
+  it("no Vercel-only host survives the move to Netlify", () => {
+    // Netlify has been the host since 2026-12. The staff toolbar (vercel.live,
+    // pusher) and Vercel Web Analytics were removed with the move: a host the site
+    // no longer loads must not stay in the CSP, and an un-gated measurement that
+    // no longer runs must not stay in the privacy policy.
+    expect(csp).not.toContain("vercel.live");
+    expect(csp).not.toContain("pusher.com");
+    expect(privacy, "the policy still describes Vercel Web Analytics").not.toContain("Vercel Web Analytics");
   });
 });
