@@ -29,3 +29,6 @@ arch-guardian-summary.md
 # writing into the working tree. Two of these were swept into 064ca6c that way.
 _measure*.mjs
 
+
+# Netlify local project link state
+.netlify/

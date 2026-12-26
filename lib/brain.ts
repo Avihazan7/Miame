@@ -1,52 +1,5 @@
-// lib/brain.ts — SERVER-ONLY client for the U.M.M central brain (leasing-api).
-//
-// MiaMe talks to the central brain over HTTP as the `miame` tenant. The tenant is
-// resolved by the brain from the forwarded Host (miame.co.il) — never a
-// client-asserted id — and an optional write-tier key authenticates the
-// authenticated tier. NEVER import this from a client component: it would leak the
-// key into the browser bundle. Every call fails SOFT (timeout → null) so the
-// storefront funnel (WhatsApp + Supabase) never breaks when the brain is
-// unreachable or unconfigured.
-
-const BASE = (process.env.LEASING_API_URL || "").replace(/\/$/, "");
-const TENANT_HOST = process.env.MIAME_TENANT_HOST || "miame.co.il";
-const API_KEY = process.env.MIAME_TENANT_API_KEY || "";
-const TIMEOUT_MS = Number(process.env.LEASING_API_TIMEOUT_MS || 4000);
-
-/** True when a central-brain base URL is configured; gates all calls. */
-export const brainConfigured = Boolean(BASE);
-
-function headers(extra: Record<string, string> = {}): Record<string, string> {
-  const h: Record<string, string> = {
-    "content-type": "application/json",
-    // Host-based tenant routing — the brain maps this to the miame tenant. The
-    // brain honours X-Forwarded-Host ahead of Host (it sits behind a proxy too).
-    "x-forwarded-host": TENANT_HOST,
-    ...extra,
-  };
-  if (API_KEY) h["authorization"] = `Bearer ${API_KEY}`;
-  return h;
-}
-
-async function call<T>(path: string, init: RequestInit & { headers?: Record<string, string> }): Promise<T | null> {
-  if (!BASE) return null;
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
-  try {
-    const res = await fetch(`${BASE}${path}`, {
-      ...init,
-      headers: headers(init.headers),
-      signal: ctrl.signal,
-      cache: "no-store",
-    });
-    if (!res.ok) return null;
-    return (await res.json()) as T;
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timer);
-  }
-}
+// MiaMe standalone compatibility facade. Never relay to another platform.
+import { MODELS } from "@/lib/models";
 
 export type Grade = "A" | "B" | "C" | "D";
 
@@ -78,31 +31,13 @@ export interface LeadPayload {
   contact?: { name?: string; phone?: string };
 }
 
-// The relay hop hides the visitor behind our egress IP; forwarding it as
-// x-client-ip keeps the brain's per-visitor public rate buckets accurate
-// (the brain pairs that key with a per-peer ceiling, so it is not trusted alone).
-const clientIpHeader = (ip?: string): Record<string, string> =>
-  ip && ip !== "unknown" ? { "x-client-ip": ip } : {};
-
-/** Persist a submitted simulator deal in the central brain; returns the sealed score. */
-export function postLead(payload: LeadPayload, idempotencyKey?: string, visitorIp?: string): Promise<LeadResult | null> {
-  return call<LeadResult>("/v1/public/lead", {
-    method: "POST",
-    headers: {
-      ...(idempotencyKey ? { "idempotency-key": idempotencyKey } : {}),
-      ...clientIpHeader(visitorIp),
-    },
-    body: JSON.stringify(payload),
-  });
+/** Retired external relay: kept only as a compatibility surface. No network or PII transfer. */
+export const brainConfigured = false;
+export async function postLead(_payload: LeadPayload, _idempotencyKey?: string, _visitorIp?: string): Promise<LeadResult | null> {
+  return null;
 }
-
-/** Nudge the visitor's Big Five from a known interaction signal (best-effort). */
-export function postSignal(ref: string, signal: string, vin?: string, visitorIp?: string): Promise<unknown | null> {
-  return call("/v1/public/signal", {
-    method: "POST",
-    headers: clientIpHeader(visitorIp),
-    body: JSON.stringify(vin ? { ref, signal, vin } : { ref, signal }),
-  });
+export async function postSignal(_ref: string, _signal: string, _vin?: string, _visitorIp?: string): Promise<unknown | null> {
+  return null;
 }
 
 export interface CatalogResponse {
@@ -111,15 +46,11 @@ export interface CatalogResponse {
   vehicles: unknown[];
 }
 
-/** Read the miame-scoped storefront catalog from the central read model. */
-export function getCatalog(): Promise<CatalogResponse | null> {
-  return call<CatalogResponse>("/v1/public/catalog", { method: "GET" });
+/** Product catalogue, not verified inventory. */
+export function getCatalog() {
+  const vehicles = MODELS.map(({ id, name, tagline }) => ({ id, name, tagline }));
+  return { tenant: "miame", source: "miame-product-models", inventoryVerified: false, count: vehicles.length, vehicles };
 }
-
-// ── Master Match ─────────────────────────────────────────────────────────────
-// MiaMe is the INVENTORY (stock) storefront; the new-vehicle catalog by MoT code
-// lives on Leasing.co.il, not here. Only the inventory read model (getCatalog
-// above) and Master Match remain.
 
 /** One ranked Master-Match result. */
 export interface ModelMatchApi {
@@ -149,11 +80,7 @@ export interface MatchResponse {
   inMarket: InMarketApi | null;
 }
 
-/** Master Match — the best-fit model for a visitor (by ref → stored Big Five). */
-export function matchModel(body: { ref?: string; bigfive?: Record<string, number>; make?: string }, visitorIp?: string): Promise<MatchResponse | null> {
-  return call<MatchResponse>("/v1/public/catalog/match", {
-    method: "POST",
-    headers: clientIpHeader(visitorIp),
-    body: JSON.stringify(body),
-  });
+/** No cross-platform matching; callers fall back to the local model grid. */
+export async function matchModel(_body: { ref?: string; bigfive?: Record<string, number>; make?: string }, _visitorIp?: string): Promise<MatchResponse | null> {
+  return null;
 }

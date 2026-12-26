@@ -12,7 +12,7 @@ import {
   DELIVERY_INCLUDED
 } from "@/lib/content";
 import { SALES_PHONE_E164 } from "@/lib/whatsapp";
-import { Heebo, Suez_One, Space_Grotesk } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import "./miame-ultra.css";
 import "./miame-hero-v2.css";
@@ -38,27 +38,23 @@ var s=sessionStorage.getItem('miame_intro');
 d.classList.add('intro-go',s?'intro-quick':'intro-full');
 sessionStorage.setItem('miame_intro','1');}catch(e){}})();`;
 
-const heebo = Heebo({
-  subsets: ["hebrew", "latin"],
-  weight: ["300", "400", "500", "600", "700", "800", "900"],
+// Exact existing Google Fonts families, vendored under OFL licenses for
+// reproducible builds without fetching fonts at deploy time.
+const heebo = localFont({
+  src: "./fonts/heebo.woff2",
+  weight: "300 900",
   variable: "--font-heebo",
   display: "swap"
 });
-
-// Suez One — the MIA FOUR display type (Hebrew + Latin, single 400 weight).
-// Wired as --font-display; used on hero/section display headings only.
-const suezOne = Suez_One({
-  subsets: ["hebrew", "latin"],
+const suezOne = localFont({
+  src: "./fonts/suezone.woff2",
   weight: "400",
   variable: "--font-display",
   display: "swap"
 });
-
-// Space Grotesk — the technical-Latin voice (eyebrow, MIA FOUR, FREE FEEL, numbers)
-// of the Ultra Master hero. Wired as --font-grotesk. (V3 §3)
-const spaceGrotesk = Space_Grotesk({
-  subsets: ["latin"],
-  weight: ["500", "700"],
+const spaceGrotesk = localFont({
+  src: "./fonts/spacegrotesk.woff2",
+  weight: "500 700",
   variable: "--font-grotesk",
   display: "swap"
 });

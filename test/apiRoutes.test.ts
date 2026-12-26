@@ -202,8 +202,8 @@ describe("POST /api/vehicle-media-events (an unauthenticated public write)", () 
     // 400 would mean the bound broke the feature. Anything else means the payload
     // cleared validation — including the 500 this returns without a service key,
     // which is the DB step and therefore proof the schema let it through.
-    expect((await mediaEventsPost(ev({ frames: 36 }))).status).not.toBe(400);
-    expect((await mediaEventsPost(ev())).status).not.toBe(400);
+    expect((await mediaEventsPost(ev({ frames: 36 }))).status).toBe(503);
+    expect((await mediaEventsPost(ev())).status).toBe(503);
   });
 
   for (const [label, payload] of [

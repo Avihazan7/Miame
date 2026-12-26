@@ -1,3 +1,4 @@
+"$schema" = "https://open-api.netlify.com/netlify.schema.json"
 # MiaMe.co.il · Netlify is the official host (since 2026-12).
 # Production builds from GitHub `main`; every PR gets a Deploy Preview.
 # Next.js runs on Netlify's OpenNext adapter (@netlify/plugin-nextjs), which
@@ -5,7 +6,7 @@
 # Security headers live in next.config.js (one source of truth for every host).
 
 [build]
-  command = "npm run build"
+  command = "node scripts/verify-netlify-context.mjs && npm run build"
   publish = ".next"
 
 [build.environment]

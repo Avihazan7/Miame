@@ -100,10 +100,11 @@ export function originAllowed(req: Request): boolean {
     ?.split(",")[0]
     ?.trim()
     .toLowerCase();
+  if (/(^|\.)(leasing|ulease|ezero)\.co\.il$/i.test(originHost)) return false;
   if (selfHost && originHost === selfHost) return true;
   const allow = (
     process.env.ALLOWED_ORIGINS ??
-    "https://www.miame.co.il,https://miame.co.il,https://www.leasing.co.il,https://leasing.co.il"
+    "https://www.miame.co.il,https://miame.co.il"
   )
     .split(",")
     .map((s) => s.trim())

@@ -12,11 +12,7 @@
 
 const domains = [
   'https://miame.co.il',
-  'https://www.miame.co.il',
-  'https://leasing.co.il',
-  'https://www.leasing.co.il',
-  'https://ulease.co.il',
-  'https://www.ulease.co.il'
+  'https://www.miame.co.il'
 ];
 
 const TIMEOUT_MS = 20000;

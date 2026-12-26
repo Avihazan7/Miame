@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Architecture Guardian — MiaMe.co.il (מבית Leasing.co.il)
+// Architecture Guardian — MiaMe.co.il — standalone
 // מאמת תקינות ארכיטקטורה מקצה-לקצה. דטרמיניסטי בלבד (אין LLM).
 // 4 תחומים: code (typecheck/lint/build + אינווריאנטים) · live (זמינות + המסד) · seo (SEO/GEO/AEO) · secrets/deps.
 // פלט: arch-guardian-report.json + arch-guardian-summary.md. exit!=0 אם יש כשל קריטי/actionable.
@@ -14,7 +14,6 @@ const DOMAINS = (process.env.GUARDIAN_DOMAINS || 'code,live,seo,secrets')
   .split(',').map((s) => s.trim()).filter(Boolean);
 
 const MIAME_SITE = (process.env.MIAME_SITE || 'https://miame.co.il').replace(/\/$/, '');
-const LEASING_SITE = (process.env.LEASING_SITE || 'https://leasing.co.il').replace(/\/$/, '');
 const SKIP_HEAVY = process.env.GUARDIAN_SKIP_HEAVY === '1';
 
 // בדיקת המסד פונה ל-host הקנוני ישירות (כמו BASE ב-knowledge-embed.yml), כי הטוקן
@@ -50,7 +49,7 @@ async function probe(url, { retries = 2, timeout = 12000, wantBody = false, head
       });
       clearTimeout(t);
       const body = wantBody ? await res.text() : '';
-      return { ok: true, status: res.status, body };
+      return { ok: true, status: res.status, body, robots: res.headers.get('x-robots-tag') || '' };
     } catch (e) {
       if (i === retries) return { ok: false, status: 0, error: String(e) };
       await new Promise((r) => setTimeout(r, 1500 * (i + 1)));
@@ -110,7 +109,6 @@ function checkCode() {
 async function checkLive() {
   for (const [id, title, url, sev] of [
     ['live.miame.home', 'MiaMe.co.il דף הבית', `${MIAME_SITE}/`, 'critical'],
-    ['live.leasing.home', 'Leasing.co.il (אתר-אם)', `${LEASING_SITE}/`, 'high'],
   ]) {
     const r = await probe(url);
     const up = r.ok && r.status >= 200 && r.status < 400;
@@ -139,7 +137,7 @@ async function checkLive() {
 
 // ───────────────────────── SEO / GEO / AEO ─────────────────────────
 async function checkSeo() {
-  for (const [host, site] of [['miame', MIAME_SITE], ['leasing', LEASING_SITE]]) {
+  for (const [host, site] of [['miame', MIAME_SITE]]) {
     const sm = await probe(`${site}/sitemap.xml`, { wantBody: true });
     record({ domain: 'seo', id: `seo.${host}.sitemap`, title: `${host}: sitemap.xml`, severity: 'high',
       status: sm.ok && sm.status === 200 && /<urlset|<sitemapindex/.test(sm.body) ? 'pass' : 'fail',
@@ -151,6 +149,9 @@ async function checkSeo() {
       detail: rb.ok ? (/sitemap:/i.test(rb.body) ? 'יש Sitemap directive' : 'חסר Sitemap: ב-robots') : 'לא נגיש' });
 
     const home = await probe(`${site}/`, { wantBody: true });
+    record({ domain: 'seo', id: `seo.${host}.indexability`, title: 'Public homepage indexability', severity: 'high',
+      status: home.ok && home.status === 200 && !/noindex/i.test(home.robots || '') ? 'pass' : 'fail',
+      detail: home.robots || 'No restrictive HTTP robots header' });
     record({ domain: 'seo', id: `seo.${host}.jsonld`, title: `${host}: schema JSON-LD`, severity: 'high',
       status: home.ok && /application\/ld\+json/.test(home.body) ? 'pass' : 'fail',
       detail: home.ok ? (/application\/ld\+json/.test(home.body) ? 'נמצא JSON-LD' : 'אין structured data') : 'לא נגיש' });

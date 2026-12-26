@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { mayCapture } from "@/lib/capture-policy";
 import { MODELS, getModel } from "@/lib/models";
 import { setAmbienceTilt } from "@/lib/ambience";
 import { hueShiftFor, AMBIENCE_BASE_TILT } from "@/lib/model-ambience";
@@ -105,42 +106,6 @@ const SIM_ASSURANCES: { k: string; v: string }[] = [
   },
 ];
 
-/** Stable, anonymous per-visitor id (charset matches the brain's ref validation). */
-function visitorRef(): string {
-  if (typeof window === "undefined") return "anon";
-  try {
-    let r = localStorage.getItem("miame_ref");
-    if (!r) {
-      r = "miame-" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
-      localStorage.setItem("miame_ref", r);
-    }
-    return r;
-  } catch {
-    return "anon";
-  }
-}
-
-/** Fire a behavioural signal at the central brain (best-effort, never blocks UI). */
-function emitSignal(signal: string): void {
-  try {
-    void fetch("/api/signal", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ ref: visitorRef(), signal }),
-      keepalive: true,
-    }).catch(() => {});
-  } catch {
-    /* never throw from analytics */
-  }
-}
-
-/** The sealed Deal Score the brain returns — headline only (no weights). */
-interface SealedScore {
-  score: number;
-  grade: "A" | "B" | "C" | "D";
-  reasons: string[];
-}
-
 export default function Configurator() {
   const [modelId, setModelId] = useState<string>(MODELS[0].id);
   const [downPct, setDownPct] = useState<number>(TRACKS.private.down.default);
@@ -152,7 +117,9 @@ export default function Configurator() {
   const router = useRouter();
   const [sent, setSent] = useState(false);
   const [phoneError, setPhoneError] = useState(false);
-  const [score, setScore] = useState<SealedScore | null>(null);
+  const [saveError, setSaveError] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const submitLock = useRef(false);
 
   const model = getModel(modelId);
   const track_ = TRACKS[TRACK_ID];
@@ -187,7 +154,6 @@ export default function Configurator() {
     setModelId(id);
     setSent(false);
     track("ModelSelected", { modelId: id });
-    emitSignal("view_specs"); // viewing a model's specs → central Big Five nudge
     if (scroll && typeof document !== "undefined") {
       // An explicit `behavior` in ScrollIntoViewOptions takes precedence over the
       // computed scroll-behavior property (CSSOM-View), so the
@@ -214,31 +180,23 @@ export default function Configurator() {
       months,
       monthly: quote.monthlyPayment
     });
-    emitSignal("compare_many"); // actively tuning the deal → conscientiousness nudge
   }
 
   function openDeal(intent: string, evt: "LeadSubmitted" | "WhatsAppClicked") {
-    /** Resolves to whether the lead row actually landed in Supabase. Undefined on
-     *  the paths that never build one. The paid conversion below waits on it — see
-     *  the note at the track() call. */
-    let saved: Promise<boolean> | undefined;
+    if (submitLock.current) return;
     const digits = phone.replace(/[^\d]/g, "");
-    // A valid phone is the whole point — without it there is no lead to capture.
-    // Block here so we never fire a "lead" event or open WhatsApp with no contact
-    // (which previously produced LeadSubmitted events with zero saved leads).
-    if (digits.length < 9) {
+    if (digits.length < 9 || digits.length > 15) {
       setPhoneError(true);
       setSent(false);
       return;
     }
     setPhoneError(false);
-    // Honeypot tripped → a bot filled the hidden field. Mimic success (so the bot
-    // learns nothing) without saving, tracking, or opening WhatsApp.
-    if (hp.trim() !== "") {
-      setSent(true);
-      return;
-    }
-    if (digits.length >= 9) {
+    setSaveError(false);
+    setSent(false);
+    if (hp.trim() !== "") return;
+    submitLock.current = true;
+    setSaving(true);
+    {
       const utm = getUtm();
       const lead: LeadRecord = {
         full_name: name.trim(),
@@ -264,62 +222,23 @@ export default function Configurator() {
         source: `miame-web · ${intent} · nationwide · ${utmTag(utm)}`.slice(0, 300),
         ...utm
       };
-      // Loaded on submit, which is the first moment this page needs a database
-      // client at all. The promise is KEPT now rather than voided — see the note on
-      // `track(evt)` below. Nothing awaits it before the WhatsApp hand-off, so the
-      // funnel is exactly as fast as it was.
-      saved = import("@/lib/supabase").then(({ saveLead }) => saveLead(lead));
-      // Additively feed the built deal into the U.M.M central brain (tenant +
-      // server-side scoring). Best-effort: the WhatsApp + Supabase funnel above
-      // already fired, so a brain hiccup never costs us the lead.
-      try {
-        void fetch("/api/deal", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            ref: visitorRef(),
-            model: model.name,
-            customerType: TRACK_ID,
-            quote: {
-              basePrice: quote.basePrice,
-              effectivePrice: quote.effectivePrice,
-              downAmount: quote.downAmount,
-              balloonAmount: quote.balloonAmount,
-              monthlyPayment: quote.monthlyPayment,
-              months: quote.months
-            },
-            contact: { name: name.trim(), phone: phone.trim() }
-          })
-        })
-          .then((r) => (r.ok ? r.json() : null))
-          .then((d) => {
-            if (d?.score) setScore(d.score as SealedScore);
-          })
-          .catch(() => {});
-      } catch {
-        /* never block the funnel */
-      }
-    }
-    // THE CONVERSION WAITS FOR THE ROW. This used to fire unconditionally, one line
-    // after a fire-and-forget `saveLead`. `LeadSubmitted` maps to a Google Ads
-    // conversion and a Meta `Lead` (lib/analytics.ts), so when the INSERT failed —
-    // RLS, a constraint, a network blip, a paused project, a quota — the visitor
-    // still saw "ההצעה שבנית נשלחה אלינו", Google Ads still counted a conversion,
-    // and Smart Bidding still trained on it. A phantom conversion is worse than a
-    // missing one: it spends real budget chasing an audience that never converted,
-    // and the failure is invisible because saveLead is silent in production by
-    // design (lib/supabase.ts:87).
-    //
-    // The WhatsApp tab and the /thank-you navigation below are UNCHANGED and still
-    // immediate — the visitor waits for nothing. Only the ad platforms wait, and
-    // only for the truth. `saved` is undefined on the paths that never build a lead
-    // row (a plain enquiry), and those fire as before.
-    if (saved) {
+      // Only the identified, approved production build may write to MiaMe CRM.
+      // Preview/local runs never write to the real database.
+      const saved = mayCapture(window.location.hostname)
+        ? import("@/lib/supabase").then(({ saveLead }) => saveLead(lead))
+        : Promise.resolve(false);
       void saved.then((ok) => {
-        if (ok) void track(evt, { modelId, type: TRACK_ID, monthly: quote.monthlyPayment, intent });
+        if (ok) {
+          setSent(true);
+          void track(evt, { modelId, type: TRACK_ID, monthly: quote.monthlyPayment, intent });
+          router.push("/thank-you");
+        } else {
+          setSaveError(true);
+        }
+      }).catch(() => setSaveError(true)).finally(() => {
+        submitLock.current = false;
+        setSaving(false);
       });
-    } else {
-      void track(evt, { modelId, type: TRACK_ID, monthly: quote.monthlyPayment, intent });
     }
 
     const url = buildWhatsAppUrl(
@@ -332,11 +251,8 @@ export default function Configurator() {
         source: "אתר MiaMe · " + intent
       })
     );
-    if (typeof window !== "undefined") window.open(url, "_blank");
-    setSent(true);
-    // Dedicated confirmation URL (task-pack: עמוד תודה): WhatsApp opened in a new
-    // tab; this tab lands on /thank-you so ad platforms get a real destination.
-    router.push("/thank-you");
+    // Open WhatsApp inside the click gesture; this opens a draft, not a sent message.
+    if (typeof window !== "undefined") window.open(url, "_blank", "noopener,noreferrer");
   }
 
   return (
@@ -712,12 +628,13 @@ export default function Configurator() {
                   {/* First submit button in DOM order = the one Enter triggers.
                       That is deliberately the primary CTA. No onClick: with both,
                       a click would fire openDeal twice. */}
-                  <button className="btn btn-primary btn-block" type="submit">
+                  <button className="btn btn-primary btn-block" type="submit" disabled={saving}>
                     בדיקת התאמה בוואטסאפ
                   </button>
                   <button
                     className="btn btn-light btn-block"
                     type="button"
+                    disabled={saving}
                     onClick={() => openDeal("שיחה", "WhatsAppClicked")}
                   >
                     <WaIcon size={20} />
@@ -731,18 +648,9 @@ export default function Configurator() {
                 <p className="disclaimer">
                   הסימולטור להמחשה בלבד. עד {MAX_MONTHS} תשלומים ללא ריבית והצמדה בכפוף לאישור עסקה, זמינות מלאי ותנאי החברה/היבואן. האתר אינו מהווה התחייבות לאישור מימון.
                 </p>
-                {sent && <div className="lead-ok">נפתחה שיחת וואטסאפ ✓ נחזור אליכם מיד</div>}
-                {score && (
-                  // Sealed headline ONLY — score + grade. The brain's `reasons` are
-                  // deliberately NOT rendered: components, weights and thresholds of
-                  // the Deal Score never reach a public surface.
-                  <div
-                    className="res-badge accent"
-                    style={{ marginTop: 12, alignSelf: "flex-start" }}
-                  >
-                    ציון עסקה {score.grade} · {score.score}/100
-                  </div>
-                )}
+                {saving && <div role="status">בודקים שמירת הפנייה...</div>}
+                {sent && <div className="lead-ok" role="status">פרטי הפנייה נשמרו בהצלחה.</div>}
+                {saveError && <div className="lead-err" role="alert">לא אומתה שמירת הפנייה באתר. ניתן לשלוח את ההודעה שנפתחה בוואטסאפ באופן ידני.</div>}
               </form>
             </div>
           </div>

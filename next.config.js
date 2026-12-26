@@ -52,9 +52,9 @@ const SECURITY_HEADERS = [
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: blob: https:",
       "font-src 'self' data:",
-      "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://www.facebook.com https://connect.facebook.net https://analytics.tiktok.com",
+      "connect-src 'self' https://thhyfwoeybkptxvbpcmg.supabase.co wss://thhyfwoeybkptxvbpcmg.supabase.co https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://www.facebook.com https://connect.facebook.net https://analytics.tiktok.com",
       "frame-src https://www.youtube-nocookie.com",
-      "media-src 'self' blob: https://*.supabase.co",
+      "media-src 'self' blob: https://thhyfwoeybkptxvbpcmg.supabase.co",
       "worker-src 'self' blob:",
       "object-src 'none'",
       "base-uri 'self'",
@@ -72,12 +72,16 @@ const SECURITY_HEADERS = [
 // Build provenance. Netlify exposes COMMIT_REF / CONTEXT to the BUILD only, not to
 // functions at runtime, so they are inlined here and read by /api/health. Without
 // this the live site cannot say which commit it is running (audit 2026-12-20, P0-2).
-const BUILD_COMMIT_REF = process.env.COMMIT_REF || process.env.VERCEL_GIT_COMMIT_SHA || "";
-const BUILD_CONTEXT = process.env.CONTEXT || process.env.VERCEL_ENV || "";
+const BUILD_COMMIT_REF = process.env.COMMIT_REF || "";
+const BUILD_CONTEXT = process.env.CONTEXT || "";
 
 const nextConfig = {
   reactStrictMode: true,
-  env: { BUILD_COMMIT_REF, BUILD_CONTEXT },
+  env: { BUILD_COMMIT_REF, BUILD_CONTEXT,
+    NEXT_PUBLIC_MIAME_CAPTURE_ENABLED:
+      BUILD_CONTEXT === "production" && process.env.SITE_ID === "b2a7fff4-e18d-47e1-84b1-4191e5c0af2a" &&
+      /^[0-9a-f]{40}$/.test(BUILD_COMMIT_REF) && process.env.MIAME_CAPTURE_ENABLED === "1" ? "1" : "0",
+  },
   images: {
     formats: ['image/avif', 'image/webp'],
     // 1800 is the width of the hero turntable frames, and it is NOT on Next's
