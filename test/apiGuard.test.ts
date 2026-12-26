@@ -82,12 +82,12 @@ describe("originAllowed", () => {
   });
   it("passes when Origin matches the request's own host (previews included)", () => {
     expect(
-      originAllowed(req({ origin: "https://preview-abc.vercel.app", host: "preview-abc.vercel.app" }))
+      originAllowed(req({ origin: "https://deploy-preview-1--miame-il.netlify.app", host: "deploy-preview-1--miame-il.netlify.app" }))
     ).toBe(true);
   });
   it("passes for the owned storefront domains", () => {
     expect(originAllowed(req({ origin: "https://www.miame.co.il", host: "other.example" }))).toBe(true);
-    expect(originAllowed(req({ origin: "https://www.leasing.co.il", host: "other.example" }))).toBe(true);
+    expect(originAllowed(req({ origin: "https://www.leasing.co.il", host: "other.example" }))).toBe(false);
   });
   it("blocks foreign origins and malformed origins", () => {
     expect(originAllowed(req({ origin: "https://evil.example", host: "www.miame.co.il" }))).toBe(false);

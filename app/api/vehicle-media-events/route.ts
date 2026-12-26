@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
+import { mayCapture } from "@/lib/capture-policy";
 import { guardJsonPost } from "@/lib/apiGuard";
 import { SUPABASE_PUBLIC_CONFIG } from "@/lib/supabase-config";
 
@@ -46,6 +47,11 @@ export async function POST(request: Request) {
   const parsed = schema.safeParse(guarded.body);
   if (!parsed.success) {
     return NextResponse.json({ ok: false, error: "invalid_payload" }, { status: 400 });
+  }
+
+  // No synthetic or real production writes from previews/local/test environments.
+  if (!mayCapture(new URL(request.url).hostname)) {
+    return NextResponse.json({ ok: false, error: "media_event_capture_disabled" }, { status: 503 });
   }
 
   // THE ANON KEY IS THE CORRECT PRINCIPAL HERE, NOT A DOWNGRADE.

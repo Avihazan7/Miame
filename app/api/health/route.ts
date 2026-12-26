@@ -13,7 +13,9 @@ export function GET() {
     {
       ok: true,
       service: "miame",
-      parent: "ulease-leasing-co-il",
+      hosting: "netlify",
+      dataService: "miame-only",
+      databaseVerified: false,
       timestamp: new Date().toISOString(),
       // Inlined at build time by next.config.js (Netlify COMMIT_REF / CONTEXT).
       environment: process.env.BUILD_CONTEXT || process.env.NODE_ENV || "unknown",

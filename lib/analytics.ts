@@ -1,3 +1,4 @@
+import { mayCapture } from "./capture-policy";
 import { getUtm } from "./utm";
 import { adsConversion, ADS_LEAD_LABEL, ADS_WHATSAPP_LABEL, ga4Event, metaEvent } from "./marketing";
 
@@ -29,6 +30,7 @@ export async function track(
   event: EventName,
   payload: Record<string, unknown> = {}
 ): Promise<void> {
+  if (typeof window === "undefined" || !mayCapture(window.location.hostname)) return;
   const enriched = { ...getUtm(), ...payload };
 
   forwardToPixels(event, enriched);

@@ -11,8 +11,8 @@ import LexIcon from "@/components/LexIcon";
 import { OG_BASE } from "@/lib/seo/og";
 
 export const metadata: Metadata = {
-  title: "תודה! הפרטים התקבלו",
-  description: "הפנייה שלך התקבלה. נחזור אליך בהקדם עם ההצעה המותאמת.",
+  title: "תודה על פנייתך",
+  description: "המשך תיאום ובירור פרטים מול MiaMe.",
   robots: { index: false, follow: false },
   alternates: { canonical: "/thank-you" },
   // noindex keeps this page out of the SERP; it does NOT keep it out of a share
@@ -21,16 +21,16 @@ export const metadata: Metadata = {
   // title and, worse, the homepage's og:url — so the card described a different
   // page than the one being shared. Next also fills the X card from here.
   openGraph: { ...OG_BASE,
-    title: "תודה! הפרטים התקבלו · MiaMe",
-    description: "הפנייה שלך התקבלה. נציג MiaMe יחזור אליך בהקדם עם ההצעה המותאמת.",
+    title: "תודה על פנייתך · MiaMe",
+    description: "המשך תיאום ובירור פרטים מול MiaMe.",
     url: "/thank-you",
     type: "website",
   },
 };
 
 const NEXT_STEPS = [
-  { n: "1", t: "קיבלנו את הפרטים", d: "ההצעה שבנית נשמרה אצלנו." },
-  { n: "2", t: "נציג יחזור אליך", d: "בטלפון או בוואטסאפ, לתיאום ובדיקת התאמה." },
+  { n: "1", t: "שליחת הפרטים", d: "אם נפתחה טיוטת וואטסאפ, יש לשלוח אותה כדי להעביר את ההודעה." },
+  { n: "2", t: "בדיקת התאמה", d: "בטלפון או בוואטסאפ, לתיאום ובדיקת התאמה." },
   { n: "3", t: "סוגרים את הפרטים", d: "מסלול, זמינות ומועד מסירה, בכפוף לאישור." },
 ];
 
@@ -43,10 +43,9 @@ export default function ThankYouPage() {
     <main id="main" className="block" style={{ minHeight: "70vh", display: "grid", placeItems: "center" }}>
       <div className="wrap" style={{ textAlign: "center", maxWidth: 600, padding: "48px 20px" }}>
         <div aria-hidden="true" style={{ fontSize: 56, lineHeight: 1 }}><LexIcon name="check" /></div>
-        <h1 className="sec-title" style={{ marginTop: 16 }}>תודה! הפרטים התקבלו</h1>
+        <h1 className="sec-title" style={{ marginTop: 16 }}>תודה על פנייתך</h1>
         <p className="sec-desc" style={{ marginTop: 12 }}>
-          ההצעה שבנית נשלחה אלינו (ואם נפתח וואטסאפ, היא כבר אצלך בצ׳אט).
-          נציג MiaMe יחזור אליך בהקדם כדי לסגור את הפרטים האחרונים.
+          ניתן להמשיך את השיחה בוואטסאפ ולבדוק את פרטי העסקה. עמוד זה כשלעצמו אינו אישור מסירה.
         </p>
 
         <ol className="ty-steps" aria-label="מה קורה עכשיו">

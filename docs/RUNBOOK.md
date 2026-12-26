@@ -143,46 +143,19 @@ git push -u origin main
 
 ---
 
-## 11. חיבור למוח המרכזי (U.M.M · leasing-api)
+## 11. בידוד MiaMe והפקת קטלוג
 
-MiaMe מחוברת כעת כ-**tenant** (`miame`) של המוח המרכזי, בנוסף למשפך הקיים (וואטסאפ + Supabase) — תוספתי, לא מחליף. החיבור כולו **צד-שרת**: הדפדפן פונה רק ל-`/api/*`, מפתח ה-tenant לעולם לא נשלח ל-bundle.
+MiaMe היא מערכת עצמאית. הקטלוג מ-lib/models.ts מציג שלושה דגמים בלבד; הוא אינו מאמת מלאי.
+נקודות התאימות הישנות אינן מעבירות לידים, סיגנלים או התאמות למערכת אחרת.
+מסד MiaMe בלבד; הגדרות CRM אינן משותפות עם משולש הזהב.
 
-הזרימה:
+## 12. שער שחרור מבוקר ל-Netlify
 
-- `lib/brain.ts` — קליינט צד-שרת למוח. ה-tenant נקבע במוח לפי ה-Host המועבר (`miame.co.il`), אף פעם לא לפי client.
-- `app/api/signal` → `/v1/public/signal` — כל אינטראקציה (בחירת דגם, כיוונון סליידר) מעדכנת את פרופיל ה-Big Five של הגולש בגרף הישויות המרכזי.
-- `app/api/deal` → `/v1/public/lead` — עסקה שנבנתה בסימולטור נשמרת כישות `lead` tenant-scoped + outbox, ומוחזר **Deal Score אטום** (ציון+דרגה+נימוקים בלבד; המשקלים נשארים בשרת). הציון מוצג כ-badge בסימולטור.
-- `app/api/catalog` → `/v1/public/catalog` — קריאה של קטלוג MiaMe מ-`vehicle_read_model` (tenant-scoped).
-
-### משתני סביבה (Netlify · Production + Deploy Previews)
-
-```
-LEASING_API_URL=https://<leasing-api-origin>     # ריק = ריצה עצמאית (וואטסאפ+Supabase בלבד)
-MIAME_TENANT_HOST=miame.co.il
-MIAME_TENANT_API_KEY=<key מ-`npm run seed:miame` ב-leasing-api · מוצג פעם אחת>
-```
-
-ללא `LEASING_API_URL` האתר עובד כרגיל; כל קריאות המוח נכשלות-רך (fail-soft) ומחזירות null.
-
-### הרשמת ה-tenant במוח (חד-פעמי, בצד leasing-api)
-
-```
-DATABASE_URL=... RLS_ENABLED=true npm run seed:miame
-```
-
-מקים את ה-tenant `miame` (domain=miame.co.il), זורע מלאי השקה, ומנפיק מפתח write-tier (מוצג פעם אחת — שמרו אותו ל-`MIAME_TENANT_API_KEY`).
-
----
-
-## 12. ניטור לפני go-live (P5)
-
-לפני פתיחת הקמפיין, ודאו ששני המקורות **נקיים**:
-
-- [ ] **Netlify function logs** נקיים — ללא חריגות ב-`/api/deal`, `/api/signal`, `/api/catalog` (Netlify → Logs & metrics → Functions / Observability).
-- [ ] **Supabase advisors** נקי — אין אזהרות security/performance במוח (`leasing-co-il-prod`).
-- [ ] ליד בדיקה דרך הסימולטור יצר ישות `lead` עם `tenant_id='miame'` ואירוע `lead.captured` ב-outbox.
-- [ ] ה-Deal Score badge מוצג לאחר שליחת ליד.
-- [ ] בדיקת בידוד: בקשה עם Host של miame לא מחזירה נתוני tenant אחר.
+- גרסת הייצור חייבת להצביע על GitHub Avihazan7/Miame, commit מזוהה, פרויקט miame-il.
+- תצוגה מקדימה פרטית בלבד; אין לשלוח פניות אמיתיות או להפעיל שירותים בתשלום בבדיקה.
+- MIAME_CAPTURE_ENABLED=1 רק לאחר אימות RLS, בדיקת שמירה בסביבה מאושרת, ובדיקת כשל. אין אישורי שווא.
+- אימות 9 כתובות sitemap ב-HTTP 200 ללא noindex בייצור בלבד; דפי מערכת ותצוגה מקדימה נשארים noindex.
+- אין להסיר רשומות DNS, מפתחות או פרויקטים ישנים לפני אימות מלא של מערכת הייצור.
 
 ---
 
