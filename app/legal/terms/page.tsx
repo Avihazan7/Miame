@@ -39,7 +39,7 @@ export default function TermsPage() {
             owner's decision and is corrected in test/commercialTruth.test.ts. */}
         תקנון זה חל על השימוש באתר MiaMe.co.il (להלן: "האתר") ועל תהליך הרכישה
         והשירות של מוצרי {MANUFACTURER_NAME_HE} הנמכרים בו. האתר מופעל על ידי
-        Leasing.co.il. עצם
+        TOP Tech. עצם
         השימוש באתר, שליחת פנייה או ביצוע הזמנה מהווים הסכמה לתנאים אלה. אם אינך
         מסכים לתנאים, אין לעשות שימוש באתר.
       </p>
@@ -136,7 +136,7 @@ export default function TermsPage() {
       <p>
         {/* Address removed 2026-08-31 — the store has closed. Seller identification
             is kept through the trading name and a channel that actually answers. */}
-        MiaMe (מבית Leasing.co.il) · טלפון:{" "}
+        MiaMe, המופעל על ידי TOP Tech · טלפון:{" "}
         <a href={SALES_PHONE_TEL}>{SALES_PHONE_DISPLAY}</a>
       </p>
     </main>
